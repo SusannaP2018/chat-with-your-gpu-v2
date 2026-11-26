@@ -1,0 +1,40 @@
+chat-with-your-gpu/
+├── pyproject.toml                       # Project metadata, Python >=3.11, and core dependencies
+├── README.md                            # Quickstart for Windows, Open WebUI port setup, and CLI helper
+├── bin/
+│   └── gpu-chat.ps1                     # Launches `ollama run <tag>` with OLLAMA_HOST=http://127.0.0.1:11435
+├── libs/
+│   └── LibreHardwareMonitorLib.dll      # Bundled .NET hardware sensor assembly for AMD/Intel/NVIDIA on Windows
+├── data/
+│   └── state.json                       # Persisted map of Ollama model tags -> target GPU ID, vendor, & static spec
+├── src/
+│   └── gpu_chat/
+│       ├── __init__.py
+│       ├── config.py                    # App settings: upstream Ollama URL, proxy host/port, poll interval, paths
+│       ├── hardware/
+│       │   ├── __init__.py
+│       │   ├── models.py                # Pydantic/dataclass contracts: StaticGpuSpec, LiveTelemetrySnapshot, SensoryState
+│       │   ├── detector.py              # Enumerates Windows GPUs (DXGI/WMI + vendor matching)
+│       │   ├── nvidia_provider.py       # NVML (`pynvml`) fast-path telemetry poller & process VRAM lookup
+│       │   ├── windows_lhm.py           # `pythonnet` + LibreHardwareMonitorLib sensor reader (AMD/Intel/fallback)
+│       │   └── registry.py              # Background async loop (1s cache) routing each GPU to its collector
+│       ├── persona/
+│       │   ├── __init__.py
+│       │   ├── quirks.py                # Maps hardware specs (VRAM, TDP, vendor, form factor) -> character traits & quirks
+│       │   ├── writer.py                # Optional setup-time Ollama call generating voice & few-shot MESSAGE examples
+│       │   ├── templates/
+│       │   │   └── modelfile.j2         # Jinja2 template rendering SYSTEM prompt + baked few-shot MESSAGE turns
+│       │   └── builder.py               # Renders Modelfile, posts to Ollama `/api/create`, and updates `state.json`
+│       ├── proxy/
+│       │   ├── __init__.py
+│       │   ├── app.py                   # FastAPI lifespan (starts/stops poller & shared `httpx.AsyncClient`)
+│       │   ├── routes.py                # Reverse proxy for `/api/*` & `/v1/*` with streaming passthrough
+│       │   ├── sensory.py               # Converts telemetry + rolling deltas + session peaks into somatic cues & `[SENSES]`
+│       │   └── injector.py              # Clones outbound chat payloads and appends `[SENSES]` to final user message
+│       └── cli/
+│           ├── __init__.py
+│           └── setup.py                 # Interactive setup wizard: detect GPUs -> select target(s) -> choose base LLM -> build
+└── tests/
+    ├── test_detector.py                 # Unit tests for GPU enumeration & vendor normalization
+    ├── test_sensory.py                  # Tests somatic mood mapping, 10s spike deltas, and peak tracking
+    └── test_injector.py                 # Tests `/api/chat` and `/v1/chat/completions` payload mutation without history bloat
