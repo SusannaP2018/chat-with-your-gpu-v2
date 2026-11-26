@@ -1,0 +1,9 @@
+FROM {{ base_model }}
+
+PARAMETER temperature {{ temperature | default(0.75) }}
+
+SYSTEM """{{ system_prompt | replace('"""', '\\"\\"\\"') }}"""
+{% for user_msg, assistant_msg in few_shot_examples %}
+MESSAGE user """{{ user_msg | replace('"""', '\\"\\"\\"') }}"""
+MESSAGE assistant """{{ assistant_msg | replace('"""', '\\"\\"\\"') }}"""
+{% endfor %}
