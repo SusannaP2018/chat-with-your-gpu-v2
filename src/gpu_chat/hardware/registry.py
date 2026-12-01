@@ -18,6 +18,7 @@ from gpu_chat.hardware.models import (
     TelemetrySnapshot,
 )
 from gpu_chat.hardware.nvidia_provider import NvidiaTelemetryProvider
+from gpu_chat.hardware.windows_lhm import LibreHardwareMonitorProvider
 
 logger = logging.getLogger(__name__)
 
@@ -86,10 +87,12 @@ class TelemetryRegistry:
         self,
         config: AppConfig = CONFIG,
         nvidia_provider: Optional[TelemetryProvider] = None,
+        lhm_provider: Optional[TelemetryProvider] = None,
         fallback_provider: Optional[TelemetryProvider] = None,
     ) -> None:
         self.config = config
         self._nvidia_provider: TelemetryProvider = nvidia_provider or NvidiaTelemetryProvider()
+        self._lhm_provider: TelemetryProvider = lhm_provider or LibreHardwareMonitorProvider()
         self._fallback_provider: TelemetryProvider = fallback_provider or _FallbackTelemetryProvider()
         self._sessions_by_tag: dict[str, GpuSessionState] = {}
         self._latest_snapshot_by_index: dict[int, TelemetrySnapshot] = {}
@@ -164,6 +167,8 @@ class TelemetryRegistry:
     def _provider_for_spec(self, spec: StaticGpuSpec) -> TelemetryProvider:
         if spec.vendor == GpuVendor.NVIDIA:
             return self._nvidia_provider
+        if spec.vendor in (GpuVendor.AMD, GpuVendor.INTEL):
+            return self._lhm_provider
         return self._fallback_provider
 
     def poll_once(self) -> dict[int, TelemetrySnapshot]:
@@ -219,6 +224,9 @@ class TelemetryRegistry:
         shutdown_fn = getattr(self._nvidia_provider, "shutdown", None)
         if callable(shutdown_fn):
             await asyncio.to_thread(shutdown_fn)
+        close_lhm_fn = getattr(self._lhm_provider, "close", None)
+        if callable(close_lhm_fn):
+            await asyncio.to_thread(close_lhm_fn)
 
     def get_session_by_tag(self, model_tag: str) -> Optional[GpuSessionState]:
         return self._sessions_by_tag.get(model_tag)
