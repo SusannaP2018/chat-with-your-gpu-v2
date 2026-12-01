@@ -191,7 +191,7 @@ def build_character_profile(
     )
     few_shot_examples = _build_few_shot_examples(spec=spec, character_name=character_name)
 
-    return CharacterProfile(
+    profile = CharacterProfile(
         model_tag=model_tag,
         gpu_index=spec.index,
         character_name=character_name,
@@ -201,3 +201,14 @@ def build_character_profile(
         system_prompt=system_prompt,
         few_shot_examples=few_shot_examples,
     )
+
+    if use_llm_enrichment and base_ollama_model:
+        from gpu_chat.persona.writer import enrich_character_profile
+
+        profile = enrich_character_profile(
+            profile=profile,
+            spec=spec,
+            writer_model=base_ollama_model,
+        )
+
+    return profile
